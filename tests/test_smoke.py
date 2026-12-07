@@ -1,4 +1,4 @@
-import riskbid 
+import riskbid
 
 
 def test_package_imports(): 
