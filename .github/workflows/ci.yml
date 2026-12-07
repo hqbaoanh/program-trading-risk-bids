@@ -1,4 +1,5 @@
-name: CI
+name: Lint 
+run: ruff check .
 
 on:
   push:
