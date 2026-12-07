@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from riskbid.features import add_returns, add_volatility, add_dollar_adv, add_share_adv
+from riskbid.features import add_dollar_adv, add_returns, add_share_adv, add_volatility
 
 
 def make_panel():
