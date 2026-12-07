@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from riskbid.features import add_dollar_adv, add_returns, add_share_adv, add_volatility
+from riskbid.features import add_dollar_adv, add_returns, add_share_adv, add_volatility, add_spread
 
 
 def make_panel():
@@ -91,3 +91,43 @@ def test_adv_does_not_mix_tickers():
     out = add_share_adv(make_volume_panel(), window=2)
     bbb = out.xs("BBB", level="ticker")["share_adv_2"].dropna()
     assert (bbb == 1000.0).all()
+
+
+def make_spread_panel(n=6):
+    dates = pd.date_range("2026-01-05", periods=n, freq="B", name="date")
+    closes = [100.5 if i % 2 == 0 else 99.5 for i in range(n)]
+    frames = {
+        "AAA": pd.DataFrame(
+            {"high": [100.5] * n, "low": [99.5] * n, "close": closes, "adj_close": closes},
+            index=dates,
+        ),
+        "BBB": pd.DataFrame(
+            {"high": [50.0] * n, "low": [50.0] * n, "close": [50.0] * n, "adj_close": [50.0] * n},
+            index=dates,
+        ),
+    }
+    return pd.concat(frames, names=["ticker", "date"]).swaplevel().sort_index()
+
+
+def test_spread_recovers_known_bid_ask_bounce():
+    out = add_spread(make_spread_panel(), window=3)
+    aaa = out.xs("AAA", level="ticker")["spread_3"].dropna()
+    assert np.allclose(aaa, np.log(100.5 / 99.5))
+
+
+def test_no_range_means_zero_spread():
+    out = add_spread(make_spread_panel(), window=3)
+    bbb = out.xs("BBB", level="ticker")["spread_3"].dropna()
+    assert np.allclose(bbb, 0.0)
+
+
+def test_spread_needs_previous_day_plus_full_window():
+    out = add_spread(make_spread_panel(), window=3)
+    aaa = out.xs("AAA", level="ticker")["spread_3"]
+    assert aaa.iloc[:3].isna().all()
+    assert aaa.iloc[3:].notna().all()
+
+
+def test_spread_is_never_negative():
+    out = add_spread(make_spread_panel(), window=3)
+    assert (out["spread_3"].dropna() >= 0).all()

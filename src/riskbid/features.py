@@ -64,3 +64,35 @@ def add_share_adv(panel: pd.DataFrame, window: int =20 ) -> pd.DataFrame:
     )
 
     return out
+
+
+# Abdi Ranaldo estimator 
+# c = lnC, n = lnH + lnL /2 
+# s^2 = 4 E[(ct-1 - nt)(ct-1- nt-1)] 
+
+def add_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
+    """Return a copy with f'spread_{window}': Abdi-Ranaldo bid/ask spread estimate.
+
+    - uses adjusted high, low and close
+    - day t uses only days t-1 and t (no look-ahead)
+    - rolling mean over `window` days, per ticker
+    - negative estimates clipped to 0 before the square root
+    """
+    out = panel.copy()
+    factor = out["adj_close"] / out["close"]
+
+    c = np.log(out["adj_close"])
+    eta = (np.log(out["high"] * factor) + np.log(out["low"] * factor)) /2 
+
+    c_prev = c.groupby(level="ticker").shift(1)
+    eta_prev = eta.groupby(level="ticker").shift(1)
+
+    product = (c_prev - eta_prev) * (c_prev - eta)
+    mean = (
+        product
+        .groupby(level="ticker")
+        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+    )
+    out[f"spread_{window}"]  = np.sqrt((4*mean).clip(lower=0))
+
+    return out 
