@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from pathlib import Path
+
 import pandas as pd
 import yfinance as yf
 
@@ -38,3 +41,31 @@ def download_ticker(ticker: str, start: str, end: str) -> pd.DataFrame:
     # auto-adjust = False matters here. Without it, yf overwrites Close with adjusted prices, and drops the Adj Close column
 
     return clean_raw(raw)
+
+def load_ticker(
+    ticker: str,
+    start: str,
+    end: str,
+    cache_dir: str | Path = "data/raw",
+    refresh: bool = False,
+    fetch: Callable = download_ticker,
+) -> pd.DataFrame:
+    """Return clean daily prices, reading from the cache when possible.
+
+    - cache file: <cache_dir>/<ticker>_<start>_<end>.parquet
+    - file exists and refresh is False -> read and return it, no download
+    - otherwise -> fetch(ticker, start, end), save it, return it
+    - empty download -> return it but do NOT save
+    """
+    path = Path(cache_dir) / f"{ticker}_{start}_{end}.parquet"
+    
+    if path.exists() and not refresh: 
+        return pd.read_parquet(path=path)
+    
+    df = fetch(ticker=ticker, start=start, end=end)
+
+    if not df.empty: 
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path=path)
+
+    return df
