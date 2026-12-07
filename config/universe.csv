@@ -1,0 +1,82 @@
+ticker,name,kind,country,currency,sector
+RY.TO,Royal Bank of Canada,stock,CA,CAD,Financials
+TD.TO,Toronto-Dominion Bank,stock,CA,CAD,Financials
+BNS.TO,Bank of Nova Scotia,stock,CA,CAD,Financials
+BMO.TO,Bank of Montreal,stock,CA,CAD,Financials
+CM.TO,CIBC,stock,CA,CAD,Financials
+NA.TO,National Bank of Canada,stock,CA,CAD,Financials
+MFC.TO,Manulife Financial,stock,CA,CAD,Financials
+SLF.TO,Sun Life Financial,stock,CA,CAD,Financials
+POW.TO,Power Corporation of Canada,stock,CA,CAD,Financials
+BN.TO,Brookfield Corporation,stock,CA,CAD,Financials
+ENB.TO,Enbridge,stock,CA,CAD,Energy
+TRP.TO,TC Energy,stock,CA,CAD,Energy
+CNQ.TO,Canadian Natural Resources,stock,CA,CAD,Energy
+SU.TO,Suncor Energy,stock,CA,CAD,Energy
+CVE.TO,Cenovus Energy,stock,CA,CAD,Energy
+TOU.TO,Tourmaline Oil,stock,CA,CAD,Energy
+CCO.TO,Cameco,stock,CA,CAD,Energy
+CP.TO,Canadian Pacific Kansas City,stock,CA,CAD,Industrials
+CNR.TO,Canadian National Railway,stock,CA,CAD,Industrials
+WCN.TO,Waste Connections,stock,CA,CAD,Industrials
+SHOP.TO,Shopify,stock,CA,CAD,Information Technology
+CSU.TO,Constellation Software,stock,CA,CAD,Information Technology
+OTEX.TO,Open Text,stock,CA,CAD,Information Technology
+ATD.TO,Alimentation Couche-Tard,stock,CA,CAD,Consumer Staples
+L.TO,Loblaw Companies,stock,CA,CAD,Consumer Staples
+DOL.TO,Dollarama,stock,CA,CAD,Consumer Discretionary
+QSR.TO,Restaurant Brands International,stock,CA,CAD,Consumer Discretionary
+NTR.TO,Nutrien,stock,CA,CAD,Materials
+ABX.TO,Barrick,stock,CA,CAD,Materials
+AEM.TO,Agnico Eagle Mines,stock,CA,CAD,Materials
+FNV.TO,Franco-Nevada,stock,CA,CAD,Materials
+TECK-B.TO,Teck Resources,stock,CA,CAD,Materials
+BCE.TO,BCE,stock,CA,CAD,Communication Services
+T.TO,Telus,stock,CA,CAD,Communication Services
+FTS.TO,Fortis,stock,CA,CAD,Utilities
+EMA.TO,Emera,stock,CA,CAD,Utilities
+AAPL,Apple,stock,US,USD,Information Technology
+MSFT,Microsoft,stock,US,USD,Information Technology
+NVDA,Nvidia,stock,US,USD,Information Technology
+AMZN,Amazon,stock,US,USD,Consumer Discretionary
+GOOGL,Alphabet,stock,US,USD,Communication Services
+META,Meta Platforms,stock,US,USD,Communication Services
+JPM,JPMorgan Chase,stock,US,USD,Financials
+BAC,Bank of America,stock,US,USD,Financials
+GS,Goldman Sachs,stock,US,USD,Financials
+XOM,Exxon Mobil,stock,US,USD,Energy
+CVX,Chevron,stock,US,USD,Energy
+JNJ,Johnson & Johnson,stock,US,USD,Health Care
+UNH,UnitedHealth Group,stock,US,USD,Health Care
+LLY,Eli Lilly,stock,US,USD,Health Care
+PG,Procter & Gamble,stock,US,USD,Consumer Staples
+KO,Coca-Cola,stock,US,USD,Consumer Staples
+WMT,Walmart,stock,US,USD,Consumer Staples
+HD,Home Depot,stock,US,USD,Consumer Discretionary
+MCD,McDonald's,stock,US,USD,Consumer Discretionary
+CAT,Caterpillar,stock,US,USD,Industrials
+GE,GE Aerospace,stock,US,USD,Industrials
+UNP,Union Pacific,stock,US,USD,Industrials
+LIN,Linde,stock,US,USD,Materials
+NEE,NextEra Energy,stock,US,USD,Utilities
+DUK,Duke Energy,stock,US,USD,Utilities
+VZ,Verizon,stock,US,USD,Communication Services
+XIU.TO,iShares S&P/TSX 60 Index ETF,etf,CA,CAD,Broad Market
+XIC.TO,iShares Core S&P/TSX Capped Composite ETF,etf,CA,CAD,Broad Market
+XFN.TO,iShares S&P/TSX Capped Financials ETF,etf,CA,CAD,Financials
+XEG.TO,iShares S&P/TSX Capped Energy ETF,etf,CA,CAD,Energy
+XMA.TO,iShares S&P/TSX Capped Materials ETF,etf,CA,CAD,Materials
+XIT.TO,iShares S&P/TSX Capped Information Technology ETF,etf,CA,CAD,Information Technology
+SPY,SPDR S&P 500 ETF,etf,US,USD,Broad Market
+QQQ,Invesco QQQ Trust,etf,US,USD,Broad Market
+XLF,Financial Select Sector SPDR,etf,US,USD,Financials
+XLE,Energy Select Sector SPDR,etf,US,USD,Energy
+XLK,Technology Select Sector SPDR,etf,US,USD,Information Technology
+XLV,Health Care Select Sector SPDR,etf,US,USD,Health Care
+XLP,Consumer Staples Select Sector SPDR,etf,US,USD,Consumer Staples
+XLY,Consumer Discretionary Select Sector SPDR,etf,US,USD,Consumer Discretionary
+XLI,Industrial Select Sector SPDR,etf,US,USD,Industrials
+XLB,Materials Select Sector SPDR,etf,US,USD,Materials
+XLU,Utilities Select Sector SPDR,etf,US,USD,Utilities
+XLC,Communication Services Select Sector SPDR,etf,US,USD,Communication Services
+CAD=X,USD/CAD exchange rate,fx,FX,CAD,FX
