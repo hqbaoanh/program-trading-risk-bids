@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from riskbid.features import add_returns, add_volatility
+from riskbid.features import add_returns, add_volatility, add_dollar_adv, add_share_adv
 
 
 def make_panel():
@@ -56,3 +56,38 @@ def test_constant_price_has_zero_volatility():
     out = add_volatility(add_returns(make_panel()), window=3)
     bbb = out.xs("BBB", level="ticker")["vol_3"].dropna()
     assert np.allclose(bbb, 0.0)
+
+
+def make_volume_panel():
+    dates = pd.date_range("2026-01-05", periods=4, freq="B", name="date")
+    frames = {
+        "AAA": pd.DataFrame(
+            {"close": [10.0, 10.0, 20.0, 20.0], "volume": [100.0, 200.0, 300.0, 400.0]},
+            index=dates,
+        ),
+        "BBB": pd.DataFrame(
+            {"close": [5.0] * 4, "volume": [1000.0] * 4},
+            index=dates,
+        ),
+    }
+    return pd.concat(frames, names=["ticker", "date"]).swaplevel().sort_index()
+
+
+def test_adv_is_rolling_mean_per_ticker():
+    out = add_share_adv(make_volume_panel(), window=2)
+    aaa = out.xs("AAA", level="ticker")["share_adv_2"]
+    assert np.isnan(aaa.iloc[0])
+    assert aaa.iloc[1] == 150.0
+    assert aaa.iloc[3] == 350.0
+
+
+def test_dollar_adv_uses_price_times_volume():
+    out = add_dollar_adv(make_volume_panel(), window=2)
+    aaa = out.xs("AAA", level="ticker")["dollar_adv_2"]
+    assert aaa.iloc[2] == (10.0 * 200 + 20.0 * 300) / 2
+
+
+def test_adv_does_not_mix_tickers():
+    out = add_share_adv(make_volume_panel(), window=2)
+    bbb = out.xs("BBB", level="ticker")["share_adv_2"].dropna()
+    assert (bbb == 1000.0).all()

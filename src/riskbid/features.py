@@ -37,3 +37,30 @@ def add_volatility(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     )
 
     return out 
+
+# dollar adv is for comparing liquidity across stocks 
+def add_dollar_adv(panel: pd.DataFrame, window: int =20 ) -> pd.DataFrame: 
+    out = panel.copy()
+
+    volume = out["volume"] * out["close"]
+
+    out[f"dollar_adv_{window}"] = (
+        volume
+        .groupby(level = "ticker")
+        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+    )
+
+    return out
+
+
+# share adv is for comparing a basket's order to the stick itself
+def add_share_adv(panel: pd.DataFrame, window: int =20 ) -> pd.DataFrame: 
+    out = panel.copy()
+
+    out[f"share_adv_{window}"] = (
+        out["volume"]
+        .groupby(level = "ticker")
+        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+    )
+
+    return out
