@@ -69,3 +69,40 @@ def load_ticker(
         df.to_parquet(path=path)
 
     return df
+
+def load_universe(path: str | Path = "config/universe.csv") -> pd.DataFrame:
+    """Read the universe CSV, indexed by ticker."""
+    return pd.read_csv(path, index_col="ticker")
+
+
+
+def load_prices(
+    tickers: list[str],
+    start: str,
+    end: str,
+    cache_dir: str | Path = "data/raw",
+    fetch: Callable = download_ticker,
+) -> pd.DataFrame:
+    """Load many tickers into one long table.
+
+    - index: MultiIndex (date, ticker), sorted
+    - columns: COLUMNS
+    - tickers that come back empty are skipped, and their names are printed
+    """
+    frames = {}
+    skipped = []
+
+    for ticker in tickers: 
+        df = load_ticker(ticker, start=start, end=end, cache_dir=cache_dir, fetch=fetch)
+        
+        if df.empty: skipped.append(ticker)
+        else: 
+            frames[ticker] = df
+        
+    
+    if skipped: 
+        print(f"Skipped (no data): {skipped}")
+    panel = pd.concat(frames, names=["ticker", "date"])
+    panel = panel.swaplevel()
+    panel = panel.sort_index()
+    return panel 
