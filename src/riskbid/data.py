@@ -1,0 +1,40 @@
+import pandas as pd
+import yfinance as yf
+
+COLUMNS = ["open", "high", "low", "close", "adj_close", "volume"]
+
+
+def clean_raw(raw: pd.DataFrame) -> pd.DataFrame:
+    """Turn yfinance output into a clean daily table.
+
+    Output rules:
+    - columns exactly COLUMNS, in that order (lowercase, 'Adj Close' -> 'adj_close')
+    - index is dates with no timezone, named 'date', sorted oldest to newest
+    - rows with a missing close are dropped
+    - empty input returns an empty table that still has COLUMNS
+    """
+    if raw.empty: 
+        return pd.DataFrame(columns=COLUMNS, index=pd.DatetimeIndex([], name = "date"))
+    
+    df = raw.rename(columns={"Open": "open", "High": "high", "Low": "low", "Close":"close", "Adj Close":"adj_close", "Volume":"volume"})
+
+    df = df[COLUMNS]
+
+    if df.index.tz is not None: 
+        df.index = df.index.tz_localize(None)
+
+    df.index.name = "date"
+
+    df = df.sort_index()
+
+    df = df.dropna(subset=["close"])
+
+    return df
+
+
+def download_ticker(ticker: str, start: str, end: str) -> pd.DataFrame:
+    """Download daily prices for one ticker and return clean_raw() of it."""
+    raw = yf.Ticker(ticker).history(start = start, end = end, auto_adjust = False)  
+    # auto-adjust = False matters here. Without it, yf overwrites Close with adjusted prices, and drops the Adj Close column
+
+    return clean_raw(raw)

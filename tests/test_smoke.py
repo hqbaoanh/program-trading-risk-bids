@@ -1,5 +1,5 @@
-import riskbid
+from riskbid import data
 
 
 def test_package_imports(): 
-    assert riskbid is not None 
+    assert data is not None 
