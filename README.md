@@ -22,7 +22,7 @@ The baskets in the backtest are simulated. The prices and volumes are real daily
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
+pytest 
 ```
 
 ## Load the data

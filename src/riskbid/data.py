@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -106,3 +107,31 @@ def load_prices(
     panel = panel.swaplevel()
     panel = panel.sort_index()
     return panel 
+
+def quality_report(panel: pd.DataFrame, jump_threshold: float = 0.25) -> pd.DataFrame:
+    """One row per ticker, counting suspicious days.
+
+    Columns:
+    - n_days: number of rows
+    - first_date, last_date
+    - zero_volume: days with volume == 0
+    - bad_ohlc: days where high < low, or close is above high or below low
+    - big_move: days where |log return of adj_close| > jump_threshold
+    """
+    flags = pd.DataFrame(index=panel.index)
+    flags["zero_volume"] = panel["volume"] == 0 
+    flags["bad_ohlc"] = (panel["high"] < panel["low"]) |( panel["close"] > panel["high"]) | (panel["close"] < panel["low"])
+    
+    log_price = np.log(panel["adj_close"])
+    ret = log_price.groupby(level = "ticker").diff()
+
+    flags["big_move"] = ret.abs() > jump_threshold
+
+    report = flags.groupby(level="ticker").sum()
+    report["n_days"] = panel.groupby(level="ticker").size()
+
+    dates = pd.Series(panel.index.get_level_values("date"), index = panel.index)
+    report["first_date"] = dates.groupby(level="ticker").min()
+    report["last_date"] = dates.groupby(level="ticker").max()
+
+    return report 
