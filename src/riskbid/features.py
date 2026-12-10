@@ -96,3 +96,21 @@ def add_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     out[f"spread_{window}"]  = np.sqrt((4*mean).clip(lower=0))
 
     return out 
+
+def build_features(panel: pd.DataFrame, universe: pd.DataFrame, window: int = 20) -> pd.DataFrame:
+    """All features for stocks and ETFs, FX excluded.
+
+    Adds: ret, vol_{window}, adv_{window}, dollar_adv_{window}, spread_{window}
+    """
+    tradable = universe.index[universe["kind"] != "fx"]
+
+    mask = panel.index.get_level_values("ticker").isin(tradable)
+    out = panel[mask]
+
+    out = add_returns(out)
+    out = add_volatility(out, window)
+    out = add_dollar_adv(out, window)
+    out = add_share_adv(out, window)
+    out = add_spread(out, window)
+
+    return out

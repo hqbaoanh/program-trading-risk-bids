@@ -135,3 +135,7 @@ def quality_report(panel: pd.DataFrame, jump_threshold: float = 0.25) -> pd.Data
     report["last_date"] = dates.groupby(level="ticker").max()
 
     return report 
+
+def fx_rate(panel: pd.DataFrame, ticker: str = "CAD=X") -> pd.Series:
+    """Daily USD/CAD close (CAD per 1 USD), indexed by date."""
+    return panel.xs(ticker, level="ticker")["close"]

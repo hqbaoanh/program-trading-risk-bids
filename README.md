@@ -9,7 +9,8 @@ The baskets in the backtest are simulated. The prices and volumes are real daily
 ## Status
 
 - [x] Data: download, clean and cache daily prices for about 60 Canadian and US stocks and 18 ETFs
-- [x] Features: returns, volatility and average daily volume done; spread estimate in progress
+- [x] Data checks: flag zero volume, impossible prices and moves over 25% per ticker
+- [x] Features: returns, volatility, average daily volume done and and a bid/ask spread estimate
 - [ ] Basket analytics
 - [ ] ETF hedge
 - [ ] Risk bid model
@@ -40,7 +41,7 @@ The first run downloads everything and saves it to `data/raw`. Later runs read f
 
 ```
 config/universe.csv    stocks and ETFs, with country, currency and sector
-src/riskbid/data.py    download, clean, cache, load
-src/riskbid/features.py  returns, volatility, average daily volume
+src/riskbid/data.py    download, clean, cache, load, data checks
+src/riskbid/features.py  returns, volatility, average daily volume, spread
 tests/                 pytest tests
 ```
