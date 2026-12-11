@@ -104,7 +104,7 @@ def load_prices(
     if skipped: 
         print(f"Skipped (no data): {skipped}")
     panel = pd.concat(frames, names=["ticker", "date"])
-    panel = panel.swaplevel()
+    panel = panel.swaplevel() # (date, ticker)
     panel = panel.sort_index()
     return panel 
 
