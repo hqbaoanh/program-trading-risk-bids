@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from riskbid.basket import enrich_basket, load_basket
+from riskbid.basket import add_liquidity, basket_summary, enrich_basket, exposure, load_basket
 
 
 def make_inputs():
@@ -76,3 +76,45 @@ def test_load_basket_lowercases_side(tmp_path):
     path = tmp_path / "ok.csv"
     path.write_text("ticker,shares,side\nAAA,100,SELL\n")
     assert load_basket(path)["side"].iloc[0] == "sell"
+
+
+def make_enriched():
+    return pd.DataFrame(
+        {
+            "side": ["sell", "sell", "buy"],
+            "notional_cad": [600.0, 300.0, 100.0],
+            "pct_adv": [0.05, 0.30, 0.02],
+            "spread_20": [0.001, 0.004, 0.002],
+            "sector": ["Financials", "Energy", "Financials"],
+            "country": ["CA", "CA", "US"],
+        },
+        index=pd.Index(["A", "B", "C"], name="ticker"),
+    )
+
+
+def test_weights_sum_to_one():
+    liq = add_liquidity(make_enriched())
+    assert liq["weight"].sum() == pytest.approx(1.0)
+    assert liq.loc["A", "weight"] == pytest.approx(0.6)
+
+
+def test_days_to_unwind_and_hard_flag():
+    liq = add_liquidity(make_enriched(), participation=0.10, hard_days=1.0)
+    assert liq.loc["B", "days_to_unwind"] == pytest.approx(3.0)
+    assert list(liq.index[liq["hard_to_trade"]]) == ["B"]
+
+
+def test_summary_gross_net_and_spread():
+    summary = basket_summary(add_liquidity(make_enriched()))
+    assert summary["gross_cad"] == pytest.approx(1000.0)
+    assert summary["net_cad"] == pytest.approx(800.0)
+    assert summary["max_days"] == pytest.approx(3.0)
+    assert summary["n_hard"] == 1
+    assert summary["spread_bps"] == pytest.approx(20.0)
+
+
+def test_exposure_by_sector():
+    exp = exposure(add_liquidity(make_enriched()), by="sector")
+    assert exp["Financials"] == pytest.approx(0.7)
+    assert exp["Energy"] == pytest.approx(0.3)
+    assert exp.index[0] == "Financials"

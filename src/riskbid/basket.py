@@ -27,7 +27,6 @@ def load_basket(path) -> pd.DataFrame:
 
 
 
-
 def enrich_basket(
     basket: pd.DataFrame,
     features: pd.DataFrame,
@@ -70,3 +69,45 @@ def enrich_basket(
     out["pct_adv"] = out["shares"] / out[f"share_adv_{window}"]
 
     return out
+
+
+def add_liquidity(enriched: pd.DataFrame, participation: float = 0.10, hard_days: float = 1.0) -> pd.DataFrame:
+    """Return a copy with:
+    - desk_sign: +1 if the client sells (desk goes long), -1 if the client buys
+    - weight: |notional_cad| / gross notional
+    - days_to_unwind: pct_adv / participation
+    - hard_to_trade: days_to_unwind > hard_days
+    """
+    out = enriched.copy()
+
+    out["desk_sign"] = np.where(out["side"] == "sell", 1, -1)
+
+    gross = out["notional_cad"].abs().sum()
+
+    out["weight"] = out["notional_cad"] / gross
+    
+    out["days_to_unwind"] = out["pct_adv"]/ participation
+    out["hard_to_trade"] = out["days_to_unwind"] > hard_days
+
+    return out
+
+def basket_summary(liq: pd.DataFrame, window: int = 20) -> pd.Series:
+    """Basket-level numbers from add_liquidity's output:
+    gross_cad, net_cad, n_names, max_days, n_hard, spread_bps
+    """
+    n_names = len(liq)
+    gross_cad = liq["notional_cad"].abs().sum()
+    net_cad = (liq["desk_sign"] * liq["notional_cad"]).sum() 
+    max_days = liq["days_to_unwind"].max()
+    n_hard = liq["hard_to_trade"].sum()
+    spread_bps = (liq["weight"] * liq[f"spread_{window}"]).sum() * 10000 
+
+    return pd.Series({"gross_cad": gross_cad, "net_cad": net_cad,"n_names" : n_names, "max_days": max_days, 
+                      "n_hard" : n_hard, "spread_bps": spread_bps })
+
+
+def exposure(liq: pd.DataFrame, by: str) -> pd.Series:
+    """Share of gross notional per group (e.g. by='sector' or 'country'), largest first."""
+    gross_cad = liq["notional_cad"].abs().sum()
+    per_group = liq["notional_cad"].abs().groupby(liq["sector"]).sum()
+    return (per_group/ gross_cad).sort_values(ascending = False)
