@@ -24,4 +24,6 @@ def basket_returns(
 
     r_B,t = sum_i desk_sign_i * weight_i * ret_i,t
     """
-    
+    rets = return_matrix(features, list(liq.index), trade_date, lookback)
+    w = liq["desk_sign"] * liq["weight"]
+    return (rets * w).sum(axis=1).rename("basket")
