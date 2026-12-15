@@ -10,7 +10,11 @@ def return_matrix(
     - the last `lookback` dates
     - missing returns (market closed) filled with 0
     """
-    
+    trade_date = pd.Timestamp(trade_date)
+    past = features[features.index.get_level_values("date") < trade_date]
+    wide = past["ret"].unstack("ticker")
+    wide = wide.reindex(columns=tickers)
+    return wide.tail(lookback).fillna(0.0)
 
 
 def basket_returns(
