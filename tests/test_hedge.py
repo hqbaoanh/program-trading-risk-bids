@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from riskbid.hedge import basket_returns, return_matrix
+from riskbid.hedge import basket_returns, fit_hedge, hedge_notionals, return_matrix
 
 
 def make_features():
@@ -53,3 +53,49 @@ def test_basket_returns_weighted_with_desk_sign():
 def test_basket_ignores_trade_date_returns():
     r = basket_returns(make_liq(), make_features(), trade_date="2026-01-09")
     assert r.abs().max() < 0.1
+
+
+def make_etf_data(noise=0.0, n=250, seed=0):
+    rng = np.random.default_rng(seed)
+    dates = pd.date_range("2025-01-01", periods=n, freq="B")
+    etfs = pd.DataFrame(
+        {"E1": rng.normal(0, 0.01, n), "E2": rng.normal(0, 0.01, n)}, index=dates
+    )
+    basket = 0.8 * etfs["E1"] + 0.3 * etfs["E2"] + rng.normal(0, noise, n)
+    return basket.rename("basket"), etfs
+
+
+def test_recovers_known_hedge_ratios():
+    basket, etfs = make_etf_data(noise=0.002)
+    fit = fit_hedge(basket, etfs)
+    assert fit["ratios"]["E1"] == pytest.approx(0.8, abs=0.05)
+    assert fit["ratios"]["E2"] == pytest.approx(0.3, abs=0.05)
+
+
+def test_perfect_hedge_leaves_no_risk():
+    basket, etfs = make_etf_data(noise=0.0)
+    fit = fit_hedge(basket, etfs)
+    assert fit["resid_vol"] == pytest.approx(0.0, abs=1e-10)
+    assert fit["r_squared"] == pytest.approx(1.0)
+
+
+def test_hedge_reduces_risk():
+    basket, etfs = make_etf_data(noise=0.002)
+    fit = fit_hedge(basket, etfs)
+    assert fit["resid_vol"] < fit["basket_vol"]
+    assert 0.0 < fit["r_squared"] < 1.0
+
+
+def test_unrelated_basket_has_low_r_squared():
+    rng = np.random.default_rng(1)
+    _, etfs = make_etf_data()
+    basket = pd.Series(rng.normal(0, 0.01, len(etfs)), index=etfs.index)
+    fit = fit_hedge(basket, etfs)
+    assert fit["r_squared"] < 0.1
+
+
+def test_hedge_notionals_are_shorts_for_long_basket():
+    ratios = pd.Series({"E1": 0.8, "E2": 0.3})
+    notionals = hedge_notionals(ratios, gross_cad=1_000_000)
+    assert notionals["E1"] == pytest.approx(-800_000)
+    assert notionals["E2"] == pytest.approx(-300_000)

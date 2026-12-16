@@ -27,3 +27,18 @@ def basket_returns(
     rets = return_matrix(features, list(liq.index), trade_date, lookback)
     w = liq["desk_sign"] * liq["weight"]
     return (rets * w).sum(axis=1).rename("basket")
+
+
+def fit_hedge(basket_ret: pd.Series, etf_rets: pd.DataFrame) -> dict:
+    """OLS of basket returns on ETF returns, with an intercept.
+
+    Returns a dict with:
+    - ratios: pd.Series of hedge ratios h_j, indexed by ETF ticker
+    - r_squared: share of basket variance explained by the ETFs
+    - basket_vol: sd of basket returns (before hedge)
+    - resid_vol: sd of residuals (after hedge)
+    """
+
+
+def hedge_notionals(ratios: pd.Series, gross_cad: float) -> pd.Series:
+    """CAD amount of each ETF to trade: negative = short. -h_j * gross_cad"""
