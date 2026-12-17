@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from riskbid.hedge import basket_returns, fit_hedge, hedge_notionals, return_matrix
 

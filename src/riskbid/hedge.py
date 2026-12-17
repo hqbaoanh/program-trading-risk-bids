@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 
@@ -38,7 +39,20 @@ def fit_hedge(basket_ret: pd.Series, etf_rets: pd.DataFrame) -> dict:
     - basket_vol: sd of basket returns (before hedge)
     - resid_vol: sd of residuals (after hedge)
     """
+    y = basket_ret.to_numpy()
+    X = etf_rets.to_numpy()
+    X1 = np.column_stack([np.ones(len(X)), X])
+    coef, *_ = np.linalg.lstsq(X1, y, rcond=None)
+    resid = y - X1 @ coef
+    return {
+        "ratios": pd.Series(coef[1:], index=etf_rets.columns),
+        "r_squared": 1 - resid.var(ddof=1) / y.var(ddof=1),
+        "basket_vol": y.std(ddof=1),
+        "resid_vol": resid.std(ddof=1),
+    }
+
 
 
 def hedge_notionals(ratios: pd.Series, gross_cad: float) -> pd.Series:
     """CAD amount of each ETF to trade: negative = short. -h_j * gross_cad"""
+    return -ratios * gross_cad
