@@ -2,7 +2,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from riskbid.hedge import basket_returns, fit_hedge, hedge_notionals, return_matrix
+from riskbid.hedge import (
+    basket_returns,
+    fit_hedge,
+    hedge_notionals,
+    return_matrix,
+    select_hedge_etfs,
+)
 
 
 def make_features():
@@ -100,3 +106,48 @@ def test_hedge_notionals_are_shorts_for_long_basket():
     notionals = hedge_notionals(ratios, gross_cad=1_000_000)
     assert notionals["E1"] == pytest.approx(-800_000)
     assert notionals["E2"] == pytest.approx(-300_000)
+
+def make_selection_inputs():
+    liq = pd.DataFrame(
+        {
+            "weight": [0.45, 0.10, 0.25, 0.20],
+            "country": ["CA", "CA", "US", "CA"],
+            "sector": ["Financials", "Energy", "Information Technology", "Utilities"],
+        },
+        index=pd.Index(["A", "B", "C", "D"], name="ticker"),
+    )
+    universe = pd.DataFrame(
+        {
+            "kind": ["etf"] * 7,
+            "country": ["CA", "CA", "CA", "CA", "US", "US", "US"],
+            "sector": [
+                "Broad Market", "Broad Market", "Financials", "Energy",
+                "Broad Market", "Broad Market", "Information Technology",
+            ],
+        },
+        index=pd.Index(["XIU.TO", "XIC.TO", "XFN.TO", "XEG.TO", "SPY", "QQQ", "XLK"], name="ticker"),
+    )
+    return liq, universe
+
+
+def test_broad_then_sector_etfs_in_weight_order():
+    liq, universe = make_selection_inputs()
+    assert select_hedge_etfs(liq, universe) == ["XIU.TO", "SPY", "XFN.TO", "XLK"]
+
+
+def test_only_one_broad_etf_per_country():
+    liq, universe = make_selection_inputs()
+    etfs = select_hedge_etfs(liq, universe)
+    assert "XIC.TO" not in etfs
+    assert "QQQ" not in etfs
+
+
+def test_small_chunks_are_skipped():
+    liq, universe = make_selection_inputs()
+    assert "XEG.TO" not in select_hedge_etfs(liq, universe)
+
+
+def test_big_chunk_without_an_etf_is_skipped_quietly():
+    liq, universe = make_selection_inputs()
+    etfs = select_hedge_etfs(liq, universe)
+    assert len(etfs) == 4
