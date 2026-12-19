@@ -56,3 +56,14 @@ def fit_hedge(basket_ret: pd.Series, etf_rets: pd.DataFrame) -> dict:
 def hedge_notionals(ratios: pd.Series, gross_cad: float) -> pd.Series:
     """CAD amount of each ETF to trade: negative = short. -h_j * gross_cad"""
     return -ratios * gross_cad
+
+BROAD = {"CA": "XIU.TO", "US": "SPY"}
+
+def select_hedge_etfs(liq: pd.DataFrame, universe: pd.DataFrame, min_weight: float = 0.15) -> list[str]:
+    """Choose hedge ETFs for a basket.
+
+    - one broad ETF (from BROAD) per country in the basket, largest country first
+    - one sector ETF per (country, sector) with weight >= min_weight, largest first,
+      if the universe has an ETF for that country and sector
+    - no duplicates
+    """
