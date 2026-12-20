@@ -67,3 +67,21 @@ def select_hedge_etfs(liq: pd.DataFrame, universe: pd.DataFrame, min_weight: flo
       if the universe has an ETF for that country and sector
     - no duplicates
     """
+     # 1. one broad ETF per country, largest country first
+    by_country = liq.groupby("country")["weight"].sum().sort_values(ascending=False)
+    etfs = [BROAD[c] for c in by_country.index if c in BROAD]
+
+    # 2. big (country, sector) chunks, largest first
+    chunks = liq.groupby(["country", "sector"])["weight"].sum().sort_values(ascending=False)
+    chunks = chunks[chunks >= min_weight]
+
+    # 3. add a matching sector ETF for each big chunk, if one exists
+    sector_etfs = universe[universe["kind"] == "etf"]
+    for country, sector in chunks.index:
+        match = sector_etfs[
+            (sector_etfs["country"] == country) & (sector_etfs["sector"] == sector)
+        ]
+        if len(match) > 0 and match.index[0] not in etfs:
+            etfs.append(match.index[0])
+
+    return etfs
