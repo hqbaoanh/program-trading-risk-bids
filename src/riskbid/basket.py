@@ -109,5 +109,5 @@ def basket_summary(liq: pd.DataFrame, window: int = 20) -> pd.Series:
 def exposure(liq: pd.DataFrame, by: str) -> pd.Series:
     """Share of gross notional per group (e.g. by='sector' or 'country'), largest first."""
     gross_cad = liq["notional_cad"].abs().sum()
-    per_group = liq["notional_cad"].abs().groupby(liq["sector"]).sum()
+    per_group = liq["notional_cad"].abs().groupby(liq[by]).sum()
     return (per_group/ gross_cad).sort_values(ascending = False)
