@@ -16,7 +16,9 @@ def fake_fetch(ticker, start, end):
 
 
 def test_panel_index_and_columns(tmp_path):
-    panel = load_prices(["AAA", "BBB"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch)
+    panel = load_prices(
+        ["AAA", "BBB"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch
+    )
     assert list(panel.index.names) == ["date", "ticker"]
     assert list(panel.columns) == COLUMNS
     assert len(panel) == 4
@@ -24,13 +26,17 @@ def test_panel_index_and_columns(tmp_path):
 
 
 def test_values_stay_with_their_ticker(tmp_path):
-    panel = load_prices(["AAA", "BBB"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch)
+    panel = load_prices(
+        ["AAA", "BBB"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch
+    )
     assert panel.loc[(pd.Timestamp("2026-12-02"), "BBB"), "close"] == 21.0
     assert panel.loc[(pd.Timestamp("2026-12-01"), "AAA"), "close"] == 10.0
 
 
 def test_empty_ticker_is_skipped(tmp_path):
-    panel = load_prices(["AAA", "BAD"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch)
+    panel = load_prices(
+        ["AAA", "BAD"], "2026-12-01", "2026-12-03", cache_dir=tmp_path, fetch=fake_fetch
+    )
     assert list(panel.index.get_level_values("ticker").unique()) == ["AAA"]
 
 

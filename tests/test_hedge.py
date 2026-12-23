@@ -13,10 +13,17 @@ from riskbid.hedge import (
 
 def make_features():
     rows = [
-        ("2026-01-06", "A", 0.01), ("2026-01-06", "B", 0.02), ("2026-01-06", "E", 0.005),
-        ("2026-01-07", "A", 0.02),                            ("2026-01-07", "E", 0.010),
-        ("2026-01-08", "A", -0.01), ("2026-01-08", "B", 0.04), ("2026-01-08", "E", 0.000),
-        ("2026-01-09", "A", 0.50), ("2026-01-09", "B", 0.50), ("2026-01-09", "E", 0.500),
+        ("2026-01-06", "A", 0.01),
+        ("2026-01-06", "B", 0.02),
+        ("2026-01-06", "E", 0.005),
+        ("2026-01-07", "A", 0.02),
+        ("2026-01-07", "E", 0.010),
+        ("2026-01-08", "A", -0.01),
+        ("2026-01-08", "B", 0.04),
+        ("2026-01-08", "E", 0.000),
+        ("2026-01-09", "A", 0.50),
+        ("2026-01-09", "B", 0.50),
+        ("2026-01-09", "E", 0.500),
     ]
     return pd.DataFrame(
         {"ret": [r[2] for r in rows]},
@@ -65,9 +72,7 @@ def test_basket_ignores_trade_date_returns():
 def make_etf_data(noise=0.0, n=250, seed=0):
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2025-01-01", periods=n, freq="B")
-    etfs = pd.DataFrame(
-        {"E1": rng.normal(0, 0.01, n), "E2": rng.normal(0, 0.01, n)}, index=dates
-    )
+    etfs = pd.DataFrame({"E1": rng.normal(0, 0.01, n), "E2": rng.normal(0, 0.01, n)}, index=dates)
     basket = 0.8 * etfs["E1"] + 0.3 * etfs["E2"] + rng.normal(0, noise, n)
     return basket.rename("basket"), etfs
 
@@ -107,6 +112,7 @@ def test_hedge_notionals_are_shorts_for_long_basket():
     assert notionals["E1"] == pytest.approx(-800_000)
     assert notionals["E2"] == pytest.approx(-300_000)
 
+
 def make_selection_inputs():
     liq = pd.DataFrame(
         {
@@ -121,11 +127,18 @@ def make_selection_inputs():
             "kind": ["etf"] * 7,
             "country": ["CA", "CA", "CA", "CA", "US", "US", "US"],
             "sector": [
-                "Broad Market", "Broad Market", "Financials", "Energy",
-                "Broad Market", "Broad Market", "Information Technology",
+                "Broad Market",
+                "Broad Market",
+                "Financials",
+                "Energy",
+                "Broad Market",
+                "Broad Market",
+                "Information Technology",
             ],
         },
-        index=pd.Index(["XIU.TO", "XIC.TO", "XFN.TO", "XEG.TO", "SPY", "QQQ", "XLK"], name="ticker"),
+        index=pd.Index(
+            ["XIU.TO", "XIC.TO", "XFN.TO", "XEG.TO", "SPY", "QQQ", "XLK"], name="ticker"
+        ),
     )
     return liq, universe
 

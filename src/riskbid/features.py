@@ -10,11 +10,11 @@ def add_returns(panel: pd.DataFrame) -> pd.DataFrame:
     """
     out = panel.copy()
     log_price = np.log(out["adj_close"])
-    # adj_close for in case of a split, ... 
+    # adj_close for in case of a split, ...
     # adj_close is the price series whose returns reflect what a holder actually earned
     out["ret"] = log_price.groupby(level="ticker").diff()
 
-    return out 
+    return out
 
 
 def add_volatility(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
@@ -26,49 +26,47 @@ def add_volatility(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     """
     out = panel.copy()
 
-    # rolling std of returns over `window` days, separtely for each ticker 
+    # rolling std of returns over `window` days, separtely for each ticker
     # volatility is the std of last `window` return
     out[f"vol_{window}"] = (
         out["ret"]
         .groupby(level="ticker")
-        .transform(lambda s: s.rolling(window, min_periods = window).std())
-
-        
+        .transform(lambda s: s.rolling(window, min_periods=window).std())
     )
 
-    return out 
+    return out
 
-# dollar adv is for comparing liquidity across stocks 
-def add_dollar_adv(panel: pd.DataFrame, window: int =20 ) -> pd.DataFrame: 
+
+# dollar adv is for comparing liquidity across stocks
+def add_dollar_adv(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     out = panel.copy()
 
     volume = out["volume"] * out["close"]
 
-    out[f"dollar_adv_{window}"] = (
-        volume
-        .groupby(level = "ticker")
-        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+    out[f"dollar_adv_{window}"] = volume.groupby(level="ticker").transform(
+        lambda s: s.rolling(window, min_periods=window).mean()
     )
 
     return out
 
 
 # share adv is for comparing a basket's order to the stick itself
-def add_share_adv(panel: pd.DataFrame, window: int =20 ) -> pd.DataFrame: 
+def add_share_adv(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     out = panel.copy()
 
     out[f"share_adv_{window}"] = (
         out["volume"]
-        .groupby(level = "ticker")
-        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+        .groupby(level="ticker")
+        .transform(lambda s: s.rolling(window, min_periods=window).mean())
     )
 
     return out
 
 
-# Abdi Ranaldo estimator 
-# c = lnC, n = lnH + lnL /2 
-# s^2 = 4 E[(ct-1 - nt)(ct-1- nt-1)] 
+# Abdi Ranaldo estimator
+# c = lnC, n = lnH + lnL /2
+# s^2 = 4 E[(ct-1 - nt)(ct-1- nt-1)]
+
 
 def add_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     """Return a copy with f'spread_{window}': Abdi-Ranaldo bid/ask spread estimate.
@@ -82,20 +80,19 @@ def add_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     factor = out["adj_close"] / out["close"]
 
     c = np.log(out["adj_close"])
-    eta = (np.log(out["high"] * factor) + np.log(out["low"] * factor)) /2 
+    eta = (np.log(out["high"] * factor) + np.log(out["low"] * factor)) / 2
 
     c_prev = c.groupby(level="ticker").shift(1)
     eta_prev = eta.groupby(level="ticker").shift(1)
 
     product = (c_prev - eta_prev) * (c_prev - eta)
-    mean = (
-        product
-        .groupby(level="ticker")
-        .transform(lambda s: s.rolling(window, min_periods = window).mean())
+    mean = product.groupby(level="ticker").transform(
+        lambda s: s.rolling(window, min_periods=window).mean()
     )
-    out[f"spread_{window}"]  = np.sqrt((4*mean).clip(lower=0))
+    out[f"spread_{window}"] = np.sqrt((4 * mean).clip(lower=0))
 
-    return out 
+    return out
+
 
 def build_features(panel: pd.DataFrame, universe: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     """All features for stocks and ETFs, FX excluded.

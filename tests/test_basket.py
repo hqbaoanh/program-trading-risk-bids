@@ -9,7 +9,7 @@ def make_inputs():
         ("2026-01-05", "AAA", 10.0, 1000.0),
         ("2026-01-06", "AAA", 12.0, 2000.0),
         ("2026-01-07", "AAA", 999.0, 9999.0),  # trade date: must NOT be used
-        ("2026-01-05", "BBB", 50.0, 500.0),    # BBB's market closed on 01-06
+        ("2026-01-05", "BBB", 50.0, 500.0),  # BBB's market closed on 01-06
     ]
     features = pd.DataFrame(
         {
@@ -119,8 +119,9 @@ def test_exposure_by_sector():
     assert exp["Energy"] == pytest.approx(0.3)
     assert exp.index[0] == "Financials"
 
-def test_exposure_by_column(): 
-    exp = exposure(add_liquidity(make_enriched()), by="country") 
+
+def test_exposure_by_column():
+    exp = exposure(add_liquidity(make_enriched()), by="country")
     assert exp["CA"] == pytest.approx(0.9)
-    assert exp["US"] == pytest.approx(0.1)  
-    assert exp.index[0] =="CA"
+    assert exp["US"] == pytest.approx(0.1)
+    assert exp.index[0] == "CA"
