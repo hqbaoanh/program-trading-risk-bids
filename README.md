@@ -12,8 +12,8 @@ The baskets in the backtest are simulated. The prices and volumes are real daily
 - [x] Data checks: flag zero volume, impossible prices and moves over 25% per ticker
 - [x] Features: returns, volatility, average daily volume done and and a bid/ask spread estimate
 - [x] Basket analytics
-- [ ] ETF hedge
-- [ ] Risk bid model
+- [x] ETF hedge
+- [x] Risk bid model
 - [ ] Backtest
 - [ ] Dashboard
 
