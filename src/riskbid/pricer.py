@@ -37,6 +37,18 @@ def price_basket(
     etfs = select_hedge_etfs(liq, universe)
     basket_rets = basket_returns(liq, features, trade_date, lookback)
     etf_rets = return_matrix(features, etfs, trade_date, lookback)
-    ratios, r_squared, basket_vol, resid_vol = fit_hedge(basket_rets, etf_rets)
+    _ratios, _r_squared, _basket_vol, resid_vol = fit_hedge(basket_rets, etf_rets)
 
-    risk_bid(liq, resid_vol, impact_coef, risk_aversion, window)
+    spread_bps, impact_bps, premium_bps, bid_bps, bid_cad, days, costs = risk_bid(
+        liq, resid_vol, impact_coef, risk_aversion, window
+    )
+
+    return {
+        "spread_bps": spread_bps,
+        "impact_bps": impact_bps,
+        "premium_bps": premium_bps,
+        "bid_bps": bid_bps,
+        "bid_cad": bid_cad,
+        "days": days,
+        "by_name": costs,
+    }
