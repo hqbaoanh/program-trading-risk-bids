@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from riskbid.backtest import unwind_schedule
+from riskbid.backtest import forward_returns, unwind_schedule
 
 
 def make_days():
@@ -31,3 +31,36 @@ def test_very_liquid_basket_still_has_one_day():
 def test_float_noise_does_not_add_a_day():
     noisy = pd.Series({"A": 3.0000000000000004})
     assert len(unwind_schedule(noisy)) == 3
+
+
+def make_features():
+    rows = [
+        ("2026-01-06", "A", 0.50),
+        ("2026-01-06", "B", 0.50),
+        ("2026-01-07", "A", 0.01),
+        ("2026-01-07", "B", 0.02),
+        ("2026-01-08", "A", 0.03),
+        ("2026-01-09", "A", -0.01),
+        ("2026-01-09", "B", 0.04),
+    ]
+    index = pd.MultiIndex.from_tuples(
+        [(pd.Timestamp(d), t) for d, t, _ in rows], names=["date", "ticker"]
+    )
+    return pd.DataFrame({"ret": [r for _, _, r in rows]}, index=index).sort_index()
+
+
+def test_forward_returns_start_on_trade_date():
+    fwd = forward_returns(make_features(), ["B", "A"], "2026-01-07", n_days=2)
+    assert list(fwd.columns) == ["B", "A"]
+    assert list(fwd.index) == [1, 2]
+    assert list(fwd["A"]) == pytest.approx([0.01, 0.03])
+
+
+def test_forward_returns_fill_closed_market_with_zero():
+    fwd = forward_returns(make_features(), ["A", "B"], "2026-01-07", n_days=3)
+    assert list(fwd["B"]) == pytest.approx([0.02, 0.0, 0.04])
+
+
+def test_forward_returns_raise_when_data_runs_out():
+    with pytest.raises(ValueError):
+        forward_returns(make_features(), ["A", "B"], "2026-01-08", n_days=3)
