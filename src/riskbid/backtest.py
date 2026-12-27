@@ -38,3 +38,43 @@ def forward_returns(
 
     wide.index = range(1, n_days + 1)
     return wide.fillna(0.0)
+
+
+def basket_pnl(priced: dict, features: pd.DataFrame, trade_date: str) -> dict:
+    """Desk P&L for one basket, from taking it on until it is fully sold.
+
+    Returns a dict with:
+    - bid_bps: what the client paid
+    - stock_bps: price moves on the stocks still held
+    - hedge_bps: price moves on the ETF hedge, which shrinks as the basket is sold
+    - cost_bps: spread + impact paid to sell
+    - pnl_bps: bid + stock + hedge - cost
+    - pnl_cad: pnl_bps / 1e4 * gross_cad
+    - days: number of days in the unwind
+    """
+    bid_bps = priced["bid"]["bid_bps"]
+    names = priced["bid"]["by_name"]
+    ratios = priced["hedge"]["ratios"]
+    held = unwind_schedule(names["days_to_unwind"])
+    n = len(held)
+    stock_rets = forward_returns(features, list(names.index), trade_date, n)
+    etf_rets = forward_returns(features, list(ratios.index), trade_date, n)
+
+    stock_bps = (held * stock_rets * names["weight"] * names["desk_sign"]).sum().sum() * 1e4
+
+    basket_held = (held * names["weight"]).sum(axis=1)
+
+    hedge_bps = -(((etf_rets * ratios).sum(axis=1) * basket_held).sum()) * 1e4
+
+    cost_bps = priced["bid"]["spread_bps"] + priced["bid"]["impact_bps"]
+    pnl_bps = hedge_bps + stock_bps + bid_bps - cost_bps
+    pnl_cad = pnl_bps / 1e4 * priced["summary"]["gross_cad"]
+    return {
+        "bid_bps": bid_bps,
+        "stock_bps": stock_bps,
+        "hedge_bps": hedge_bps,
+        "cost_bps": cost_bps,
+        "pnl_bps": pnl_bps,
+        "pnl_cad": pnl_cad,
+        "days": n,
+    }
