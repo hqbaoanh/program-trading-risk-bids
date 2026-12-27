@@ -1,8 +1,8 @@
+from riskbid.backtest import basket_pnl
 from riskbid.basket import load_basket
 from riskbid.data import fx_rate, load_prices, load_universe
 from riskbid.features import build_features
 from riskbid.pricer import price_basket
-from riskbid.backtest import basket_pnl
 
 universe = load_universe()
 prices = load_prices(list(universe.index), "2022-01-01", "2026-12-25")
