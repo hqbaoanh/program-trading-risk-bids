@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from riskbid.backtest import forward_returns, unwind_schedule
+from riskbid.backtest import basket_pnl, forward_returns, unwind_schedule
 
 
 def make_days():
@@ -64,3 +64,45 @@ def test_forward_returns_fill_closed_market_with_zero():
 def test_forward_returns_raise_when_data_runs_out():
     with pytest.raises(ValueError):
         forward_returns(make_features(), ["A", "B"], "2026-01-08", n_days=3)
+
+
+def make_pnl_features():
+    rets = {"A": [0.50, 0.01, 0.03], "B": [0.50, 0.02, 0.00], "E": [0.50, 0.01, 0.02]}
+    dates = pd.to_datetime(["2026-01-06", "2026-01-07", "2026-01-08"])
+    wide = pd.DataFrame(rets, index=dates).rename_axis(index="date", columns="ticker")
+    return wide.stack().to_frame("ret")
+
+
+def make_priced(desk_sign=1):
+    by_name = pd.DataFrame(
+        {"weight": [0.6, 0.4], "desk_sign": desk_sign, "days_to_unwind": [2.0, 1.0]},
+        index=pd.Index(["A", "B"], name="ticker"),
+    )
+    return {
+        "summary": pd.Series({"gross_cad": 1000.0}),
+        "hedge": {"ratios": pd.Series({"E": 1.0 * desk_sign})},
+        "bid": {"bid_bps": 100.0, "spread_bps": 20.0, "impact_bps": 30.0, "by_name": by_name},
+    }
+
+
+def test_pnl_hand_checked():
+    pnl = basket_pnl(make_priced(), make_pnl_features(), "2026-01-07")
+    assert pnl["stock_bps"] == pytest.approx(230.0)
+    assert pnl["hedge_bps"] == pytest.approx(-160.0)
+    assert pnl["cost_bps"] == pytest.approx(50.0)
+    assert pnl["pnl_bps"] == pytest.approx(120.0)
+    assert pnl["pnl_cad"] == pytest.approx(12.0)
+    assert pnl["days"] == 2
+
+
+def test_pnl_flips_when_the_client_buys():
+    pnl = basket_pnl(make_priced(desk_sign=-1), make_pnl_features(), "2026-01-07")
+    assert pnl["stock_bps"] == pytest.approx(-230.0)
+    assert pnl["hedge_bps"] == pytest.approx(160.0)
+    assert pnl["pnl_bps"] == pytest.approx(-20.0)
+
+
+def test_pnl_is_the_premium_when_prices_do_not_move():
+    flat = make_pnl_features() * 0.0
+    pnl = basket_pnl(make_priced(), flat, "2026-01-07")
+    assert pnl["pnl_bps"] == pytest.approx(50.0)
