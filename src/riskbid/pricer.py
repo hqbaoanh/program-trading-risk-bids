@@ -5,11 +5,10 @@ from riskbid.cost import risk_bid
 from riskbid.hedge import (
     basket_returns,
     fit_hedge,
+    hedge_notionals,
     return_matrix,
     select_hedge_etfs,
-    hedge_notionals
 )
-
 
 
 def price_basket(
@@ -32,7 +31,6 @@ def price_basket(
     - bid: risk_bid output
     """
 
-    
     enriched = enrich_basket(basket, features, universe, fx, trade_date, window)
 
     liq = add_liquidity(enriched, participation)
@@ -52,14 +50,4 @@ def price_basket(
 
     bid = risk_bid(liq, resid_vol, impact_coef, risk_aversion, window)
 
-
-    return {
-        "summary": summary, 
-        "hedge": hedge, 
-        "bid": bid
-    }
-
-    
-
-    
-
+    return {"summary": summary, "hedge": hedge, "bid": bid}
