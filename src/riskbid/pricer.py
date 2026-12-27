@@ -7,7 +7,9 @@ from riskbid.hedge import (
     fit_hedge,
     return_matrix,
     select_hedge_etfs,
+    hedge_notionals
 )
+
 
 
 def price_basket(
@@ -30,25 +32,34 @@ def price_basket(
     - bid: risk_bid output
     """
 
+    
     enriched = enrich_basket(basket, features, universe, fx, trade_date, window)
+
     liq = add_liquidity(enriched, participation)
-    basket_summary(liq, window)
+
+    summary = basket_summary(liq, window)
 
     etfs = select_hedge_etfs(liq, universe)
-    basket_rets = basket_returns(liq, features, trade_date, lookback)
-    etf_rets = return_matrix(features, etfs, trade_date, lookback)
-    _ratios, _r_squared, _basket_vol, resid_vol = fit_hedge(basket_rets, etf_rets)
 
-    spread_bps, impact_bps, premium_bps, bid_bps, bid_cad, days, costs = risk_bid(
-        liq, resid_vol, impact_coef, risk_aversion, window
-    )
+    basket_ret = basket_returns(liq, features, trade_date, lookback)
+    etf_rets = return_matrix(features, etfs, trade_date, lookback)
+
+    hedge = fit_hedge(basket_ret, etf_rets)
+    ratios = hedge["ratios"]
+    resid_vol = hedge["resid_vol"]
+    gross_cad = summary["gross_cad"]
+    hedge["notionals"] = hedge_notionals(ratios, gross_cad)
+
+    bid = risk_bid(liq, resid_vol, impact_coef, risk_aversion, window)
+
 
     return {
-        "spread_bps": spread_bps,
-        "impact_bps": impact_bps,
-        "premium_bps": premium_bps,
-        "bid_bps": bid_bps,
-        "bid_cad": bid_cad,
-        "days": days,
-        "by_name": costs,
+        "summary": summary, 
+        "hedge": hedge, 
+        "bid": bid
     }
+
+    
+
+    
+
