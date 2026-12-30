@@ -3,7 +3,13 @@ import pandas as pd
 import pandas.testing as pdt
 import pytest
 
-from riskbid.backtest import basket_pnl, forward_returns, random_basket, unwind_schedule
+from riskbid.backtest import (
+    basket_pnl,
+    forward_returns,
+    random_basket,
+    run_backtest,
+    unwind_schedule,
+)
 
 
 def make_days():
@@ -144,3 +150,52 @@ def test_random_basket_sizes_use_only_past_volume():
 def test_random_basket_is_reproducible():
     pdt.assert_frame_equal(draw(seed=1), draw(seed=1))
     assert not draw(seed=1).equals(draw(seed=2))
+
+
+def make_backtest_market(n_days=70):
+    """Six stocks that follow XIU.TO plus their own noise."""
+    rng = np.random.default_rng(0)
+    dates = pd.bdate_range("2026-01-05", periods=n_days, name="date")
+    tickers = ["XIU.TO"] + [f"S{i}" for i in range(6)]
+    mkt = rng.normal(0, 0.01, n_days)
+    rets = {t: mkt + (0 if t == "XIU.TO" else rng.normal(0, 0.005, n_days)) for t in tickers}
+    features = pd.DataFrame(rets, index=dates).rename_axis(columns="ticker").stack().to_frame("ret")
+    features = features.assign(close=50.0, share_adv_20=1e6, vol_20=0.011, spread_20=0.001)
+    universe = pd.DataFrame(
+        {
+            "kind": ["etf"] + ["stock"] * 6,
+            "country": "CA",
+            "currency": "CAD",
+            "sector": "Broad Market",
+        },
+        index=pd.Index(tickers, name="ticker"),
+    )
+    return features, universe, pd.Series(1.4, index=dates)
+
+
+def test_backtest_has_one_row_per_basket():
+    out = run_backtest(*make_backtest_market(), n_baskets=20, n_names=4)
+    expected = {"trade_date", "premium_bps", "stock_bps", "hedge_bps", "pnl_bps", "days"}
+    assert len(out) == 20
+    assert expected <= set(out.columns)
+
+
+def test_backtest_only_uses_allowed_dates():
+    features, universe, fx = make_backtest_market()
+    out = run_backtest(features, universe, fx, n_baskets=200, n_names=4)
+    dates = features.index.get_level_values("date").unique()
+    assert out["trade_date"].min() == dates[60]
+    assert out["trade_date"].max() == dates[-3]
+
+
+def test_backtest_pnl_is_premium_plus_unhedged_moves():
+    out = run_backtest(*make_backtest_market(), n_baskets=20, n_names=4)
+    expected = out["premium_bps"] + out["stock_bps"] + out["hedge_bps"]
+    assert list(out["pnl_bps"]) == pytest.approx(list(expected))
+
+
+def test_backtest_is_reproducible():
+    market = make_backtest_market()
+    first = run_backtest(*market, n_baskets=5, seed=1, n_names=4)
+    pdt.assert_frame_equal(first, run_backtest(*market, n_baskets=5, seed=1, n_names=4))
+    assert not first.equals(run_backtest(*market, n_baskets=5, seed=2, n_names=4))

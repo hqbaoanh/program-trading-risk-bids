@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
 
+from riskbid.pricer import price_basket
+
 
 def unwind_schedule(days_to_unwind: pd.Series) -> pd.DataFrame:
     """Fraction of each name still held going into each day.
@@ -107,3 +109,30 @@ def random_basket(
     side = rng.choice(["buy", "sell"])
 
     return pd.DataFrame({"ticker": tickers, "shares": shares, "side": side})
+
+
+def run_backtest(
+    features: pd.DataFrame,
+    universe: pd.DataFrame,
+    fx: pd.Series,
+    n_baskets: int = 200,
+    seed: int = 0,
+    n_names: int = 15,
+    lookback: int = 60,
+    max_days: int = 3,
+) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    dates = features.index.get_level_values("date").unique().sort_values()
+    allowed = dates[lookback : -max_days + 1]
+
+    baskets = []
+    for _ in range(n_baskets):
+        trade_date = pd.Timestamp(rng.choice(allowed))
+        basket = random_basket(features, universe, trade_date, rng, n_names)
+        priced = price_basket(basket, features, universe, fx, trade_date, lookback=lookback)
+        pnl = basket_pnl(priced, features, trade_date)
+        baskets.append(
+            {"trade_date": trade_date, "premium_bps": priced["bid"]["premium_bps"], **pnl}
+        )
+
+    return pd.DataFrame(baskets)
