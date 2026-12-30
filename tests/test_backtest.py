@@ -1,7 +1,9 @@
+import numpy as np
 import pandas as pd
+import pandas.testing as pdt
 import pytest
 
-from riskbid.backtest import basket_pnl, forward_returns, unwind_schedule
+from riskbid.backtest import basket_pnl, forward_returns, random_basket, unwind_schedule
 
 
 def make_days():
@@ -106,3 +108,39 @@ def test_pnl_is_the_premium_when_prices_do_not_move():
     flat = make_pnl_features() * 0.0
     pnl = basket_pnl(make_priced(), flat, "2026-01-07")
     assert pnl["pnl_bps"] == pytest.approx(50.0)
+
+
+def make_adv_market():
+    tickers = [f"S{i}" for i in range(10)] + ["ETF"]
+    dates = pd.to_datetime(["2026-01-05", "2026-01-06", "2026-01-07"])
+    index = pd.MultiIndex.from_product([dates, tickers], names=["date", "ticker"])
+    features = pd.DataFrame({"share_adv_20": 1_000_000.0}, index=index)
+    features.loc[pd.Timestamp("2026-01-07"), "share_adv_20"] = 9e9
+    universe = pd.DataFrame(
+        {"kind": ["stock"] * 10 + ["etf"]}, index=pd.Index(tickers, name="ticker")
+    )
+    return features, universe
+
+
+def draw(seed=0):
+    rng = np.random.default_rng(seed)
+    return random_basket(*make_adv_market(), "2026-01-07", rng, n_names=5, max_pct_adv=0.30)
+
+
+def test_random_basket_has_unique_stocks_and_one_side():
+    basket = draw()
+    assert list(basket.columns) == ["ticker", "shares", "side"]
+    assert basket["ticker"].nunique() == 5
+    assert "ETF" not in set(basket["ticker"])
+    assert basket["side"].nunique() == 1
+    assert basket["side"].iloc[0] in ("buy", "sell")
+
+
+def test_random_basket_sizes_use_only_past_volume():
+    shares = draw()["shares"]
+    assert shares.between(10_000, 300_000).all()
+
+
+def test_random_basket_is_reproducible():
+    pdt.assert_frame_equal(draw(seed=1), draw(seed=1))
+    assert not draw(seed=1).equals(draw(seed=2))

@@ -78,3 +78,32 @@ def basket_pnl(priced: dict, features: pd.DataFrame, trade_date: str) -> dict:
         "pnl_cad": pnl_cad,
         "days": n,
     }
+
+
+def random_basket(
+    features: pd.DataFrame,
+    universe: pd.DataFrame,
+    trade_date: str,
+    rng: np.random.Generator,
+    n_names: int = 15,
+    max_pct_adv: float = 0.30,
+) -> pd.DataFrame:
+    """A made-up client basket with columns ticker, shares, side.
+
+    - n_names different stocks (no ETFs), chosen at random
+    - each size is a random 1% to max_pct_adv of share_adv_20, using data before trade_date
+    - one random side, 'buy' or 'sell', for the whole basket
+    """
+    past = features[features.index.get_level_values("date") < pd.Timestamp(trade_date)]
+
+    adv = past["share_adv_20"].groupby(level="ticker").last()
+    stocks = universe.index[universe["kind"] == "stock"]
+    adv = adv[adv.index.isin(stocks)].dropna()
+
+    tickers = rng.choice(adv.index.to_numpy(), size=n_names, replace=False)
+    pct = rng.uniform(0.01, max_pct_adv, size=n_names)
+    shares = (pct * adv[tickers].to_numpy()).round().astype(int)
+
+    side = rng.choice(["buy", "sell"])
+
+    return pd.DataFrame({"ticker": tickers, "shares": shares, "side": side})
