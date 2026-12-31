@@ -121,10 +121,11 @@ def run_backtest(
     lookback: int = 60,
     max_days: int = 3,
     max_pct_adv: float = 0.3,
+    min_history: int = 60,
 ) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     dates = features.index.get_level_values("date").unique().sort_values()
-    allowed = dates[lookback : len(dates) - max_days + 1]
+    allowed = dates[max(lookback, min_history) : len(dates) - max_days + 1]
 
     baskets = []
     for _ in range(n_baskets):
