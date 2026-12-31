@@ -12,8 +12,21 @@ features = build_features(prices, universe)
 fx = fx_rate(prices)
 
 for lookback in [60, 120, 250]:
-    res = run_backtest(features, universe, fx, n_baskets=500, lookback=lookback, min_history=250)
+    res = run_backtest(
+        features, universe, fx, n_baskets=2000, seed=1, lookback=lookback, min_history=250
+    )
     res["z"] = (res["stock_bps"] + res["hedge_bps"]) / res["premium_bps"]
-    groups = pd.qcut(res["premium_bps"], 4, labels=labels)
-    by_group = res.groupby(groups, observed=True)["z"].std().round(2).to_dict()
-    print(lookback, "all:", round(res["z"].std(), 2), by_group)
+    early = res["trade_date"] < "2025-01-01"
+
+    for period, part in [("2023-24", res[early]), ("2025-26", res[~early])]:
+        groups = pd.qcut(res["premium_bps"], 4, labels=labels)
+        sd = part.groupby(groups, observed=True)["z"].std()
+        print(
+            lookback,
+            period,
+            "all:",
+            round(part["z"].std(), 2),
+            sd.round(2).to_dict(),
+            "gap:",
+            round(sd.max() - sd.min(), 2),
+        )
