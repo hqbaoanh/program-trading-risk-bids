@@ -1,7 +1,15 @@
 import numpy as np
 import pandas as pd
+import pytest
 
-from riskbid.features import add_dollar_adv, add_returns, add_share_adv, add_spread, add_volatility
+from riskbid.features import (
+    add_dollar_adv,
+    add_returns,
+    add_share_adv,
+    add_spread,
+    add_tier_spread,
+    add_volatility,
+)
 
 
 def make_panel():
@@ -131,3 +139,19 @@ def test_spread_needs_previous_day_plus_full_window():
 def test_spread_is_never_negative():
     out = add_spread(make_spread_panel(), window=3)
     assert (out["spread_3"].dropna() >= 0).all()
+
+
+def test_tier_spread_by_dollar_adv():
+    panel = pd.DataFrame({"dollar_adv_20": [500e6, 50e6, 10e6, 1e6], "close": 100.0})
+    out = add_tier_spread(panel)
+    assert list(out["spread_20"] * 1e4) == pytest.approx([3.0, 8.0, 20.0, 60.0])
+
+
+def test_tier_spread_is_at_least_one_tick():
+    panel = pd.DataFrame({"dollar_adv_20": [500e6], "close": [2.0]})
+    assert add_tier_spread(panel)["spread_20"].iloc[0] == pytest.approx(0.005)
+
+
+def test_tier_spread_is_missing_without_adv():
+    panel = pd.DataFrame({"dollar_adv_20": [np.nan], "close": [100.0]})
+    assert add_tier_spread(panel)["spread_20"].isna().all()

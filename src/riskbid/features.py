@@ -94,6 +94,21 @@ def add_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     return out
 
 
+def add_tier_spread(panel: pd.DataFrame, window: int = 20) -> pd.DataFrame:
+    out = panel.copy()
+
+    dollar_adv = out[f"dollar_adv_{window}"]
+
+    tick = 0.01 / out["close"]
+    tier_spread = (
+        np.select([dollar_adv >= 1e8, dollar_adv >= 2e7, dollar_adv >= 5e6], [3, 8, 20], default=60)
+        / 1e4
+    )
+    out[f"spread_{window}"] = np.maximum(tick, tier_spread).where(dollar_adv.notna())
+
+    return out
+
+
 def build_features(panel: pd.DataFrame, universe: pd.DataFrame, window: int = 20) -> pd.DataFrame:
     """All features for stocks and ETFs, FX excluded.
 
@@ -108,6 +123,6 @@ def build_features(panel: pd.DataFrame, universe: pd.DataFrame, window: int = 20
     out = add_volatility(out, window)
     out = add_dollar_adv(out, window)
     out = add_share_adv(out, window)
-    out = add_spread(out, window)
+    out = add_tier_spread(out, window)
 
     return out
