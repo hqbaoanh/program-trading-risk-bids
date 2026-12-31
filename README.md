@@ -1,107 +1,126 @@
 # Program Trading Risk Bids
 
-A risk bid pricer for equity program trades.
+What should a bank charge to buy a client's whole stock portfolio on the spot, and take on the risk of selling it? This project sets that price, then replays it on real market data to check whether it was fair.
 
-When a client wants to sell a basket of stocks, a bank can buy the whole basket at a fixed price and unwind it over the next few days. This project estimates what that price should be. It looks at how liquid each stock is, how much of the basket's risk can be hedged with ETFs, and how much risk is left over.
+![Risk seen after the trade divided by the premium charged, by premium group](docs/premium_check.png)
 
-The next step is a backtest of the pricing on historical market data. The baskets will be simulated. The prices and volumes are real daily data from Yahoo Finance.
+- **The price is about right on average.** 87% of 500 simulated trades made money, against about 84% expected if the risk premium is the right size.
+- **It charges too much after volatile periods**, by about 20%. A client would take the trade to another bank.
+- **I tried a fix that looked great, tested it again, and it did not hold up.** So it is not in the model.
 
-## Status
+The client orders are simulated. The prices and volumes are real daily data for 62 Canadian and US stocks, from 2022 to 2026.
 
-- [x] Data: download, clean and cache daily prices for about 60 Canadian and US stocks and 18 ETFs
-- [x] Data checks: flag zero volume, impossible prices and moves over 25% per ticker
-- [x] Features: returns, volatility, average daily volume and a bid/ask spread estimate
-- [x] Basket analytics
-- [x] ETF hedge
-- [x] Risk bid model
-- [ ] Backtest
-- [ ] Dashboard
+## Why I built it
 
-## How the bid works
+I wanted to understand what a program trading desk does. When a fund needs to sell many stocks at once, the desk can buy all of them at a small discount to the last close. This is a risk bid. The desk then hedges with ETFs and sells the stocks over the next few days. If the discount is too small, the desk loses money. If it is too big, another bank wins the trade.
 
-The bid is the discount to the last close, in basis points, that the desk charges to take the whole basket.
+## Results
+
+| Test | Result | How it was measured |
+| --- | --- | --- |
+| Is the premium the right size? | Risk is 0.92 times the premium (1.0 is perfect) | 500 random baskets, 15 stocks each |
+| How often does a trade make money? | 87% (about 84% expected) | Same 500 baskets |
+| Average profit per trade | 92.6 bps, almost all of it the 97.2 bps premium | Same 500 baskets, assumes the client accepts every bid |
+| Worst trade | Lost 270 bps | Same 500 baskets |
+| Does it work for slow baskets? | 0.92, 0.92 and 0.93 for baskets that take 1, 3 and 10 days to sell | 500 baskets of each size |
+| Is it fair in all conditions? | 1.07 for the lowest premiums, 0.84 for the highest | 2,000 baskets, the chart above |
+
+1 bp is 0.01%. "Risk" is the standard deviation of the move the hedge missed divided by the premium. Below 1 means the desk charged too much, above 1 too little.
+
+**One real basket.** For ten large stocks worth $53M CAD, on 2026-12-04, the model quotes 73.4 bps, or about $389,000: 33.0 for spread, 16.7 for market impact and 23.7 for risk. The ETF hedge cuts daily volatility from 1.05% to 0.23%. The spread part is too high, see below.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Client basket] --> B[Size against<br/>daily volume]
+    B --> C[Hedge with ETFs]
+    C --> D[Set the price]
+    D --> E[Sell over the<br/>next days]
+    E --> F[Profit or loss]
+```
+
+Everything up to the price uses only data from before the trade date. A test changes all later data and checks that the price stays the same.
 
 $$
-\text{Bid} = \sum_i w_i \left( \frac{s_i}{2} + Y \sigma_i \sqrt{\frac{Q_i}{V_i}} \right) + \lambda \sigma_{res} \sqrt{1 + \frac{T}{3}}
+\text{Bid} = \sum_i w_i \left( \frac{s_i}{2} + \sigma_i \sqrt{\frac{Q_i}{V_i}} \right) + \sigma_{res} \sqrt{1 + \frac{T}{3}}
 $$
 
 | Part | What it pays for |
 | --- | --- |
-| Half spread | Crossing from the mid price to the bid or ask |
-| Impact | Moving the price by trading. It grows with the square root of size relative to daily volume |
-| Risk premium | Holding the hedged basket for one full night, then selling it down evenly over T days |
+| Half the spread, $s_i / 2$ | Selling at the bid instead of the mid price |
+| Impact, $\sigma_i \sqrt{Q_i / V_i}$ | Pushing the price down by selling. $Q_i / V_i$ is the position divided by daily volume |
+| Risk premium, $\sigma_{res} \sqrt{1 + T/3}$ | Holding what the hedge cannot cover for one night, then selling it evenly over $T$ days |
 
-- $w_i$ is the stock's share of the basket's value, $s_i$ its spread and $\sigma_i$ its daily volatility
-- $Q_i / V_i$ is the number of shares divided by average daily volume
-- $\sigma_{res}$ is the daily volatility left after the ETF hedge
-- $T$ is the number of days needed to sell the slowest stock at 10% of its daily volume
-- $Y$ and $\lambda$ are both set to 1 for now and will be calibrated with the backtest
+$w_i$ is each stock's share of the basket, $\sigma_i$ its daily volatility, and $\sigma_{res}$ the basket's daily volatility after the hedge.
 
-The hedge is a regression of the basket's returns on ETF returns over the last 60 days. It uses one broad ETF per country, plus sector ETFs for large sector positions. All inputs come from before the trade date.
+In the backtest the desk pays the same spread and impact it charged, so those cancel out. Profit is the premium plus whatever the hedge missed. That makes it a test of the premium only.
 
-## Example
+## What went wrong along the way
 
-`baskets/example_tsx_sell.csv` is a client selling ten large Canadian and US stocks, worth about $53M CAD, on 2026-12-04.
+**All the tests passed, and the first real price was still wrong.** The model gave Shopify a half spread of 113 bps and Enbridge exactly 0. Neither makes sense for stocks this liquid. I estimate the spread from daily highs, lows and closes, and for large stocks the daily moves are so much bigger than the spread that the estimate is mostly noise. The tests only showed that the formula was coded correctly, not that it was the right one to use. This is not fixed yet.
 
-| | Bid (bps) |
-| --- | --- |
-| Spread | 33.0 |
-| Impact | 16.7 |
-| Risk premium | 23.7 |
-| **Total** | **73.4** |
+**I expected large baskets to be overpriced, and they were not.** The formula uses the slowest stock to decide how long the whole basket takes to sell, which looked too cautious. But the slowest stocks are also the biggest positions, so they carry most of the risk.
 
-That is about $389,000 CAD. The spread part is too high, as explained below. The hedge explains 95% of the basket's variance and cuts its daily volatility from 1.05% to 0.23%.
+**A longer window looked like a big improvement, then it wasn't.** The premium comes from the last 60 days, so it overreacts to a volatile stretch. I tried 120 days. The table shows the gap between the most overcharged and most undercharged group, where 0 is perfectly even:
 
-## Known issue: the spread estimate
+| Window | First test, 500 baskets | Second test, 2,000 new baskets |
+| --- | --- | --- |
+| 60 days | 0.34 | 0.23 |
+| 120 days | **0.06** | 0.18 |
 
-Pricing this basket showed a problem that the tests did not catch. The spread makes up 33 of the 73.4 bps. The model gives Shopify a half spread of 113 bps and Enbridge exactly 0, which is not realistic for stocks this liquid.
+Most of the first result was luck. I also chose a window using 2023-24 only and checked it on 2025-26. It picked 120 days, which was barely better than 60 on the later years (0.31 against 0.36). I kept 60. A 250 day window was more even than 60 in every test, but I only noticed after seeing all the results, so it needs new data first.
 
-The spread comes from the Abdi-Ranaldo estimator, which uses daily high, low and close prices. For liquid stocks, daily price moves are much larger than the spread, so the estimate is mostly noise. The hedge is not affected, because it only depends on returns.
+## Choices I made
 
-How I plan to fix it:
+| I chose | Instead of | Why |
+| --- | --- | --- |
+| $\sqrt{1 + T/3}$ for the time at risk | $\sqrt{T}$ | $\sqrt{T}$ assumes the desk holds everything until the last day. It sells a bit each day |
+| Selling at 10% of daily volume | Finding the best speed | My impact formula ignores speed, so it would always say to sell faster |
+| One broad ETF per country, plus sector ETFs for big sectors | All 18 ETFs | 60 days of data is not enough to fit 18 hedge ratios well |
+| Free daily data | Intraday data | Anyone can rerun it. The cost is that I cannot see prices within the day |
 
-1. **Use a simpler rule.** Group stocks into tiers by average daily dollar volume, and give the more liquid tiers a tighter spread, with a minimum of one tick. At a full spread of about 3 bps for stocks this liquid, the bid would be about 42 bps.
-2. **Use quoted spreads.** Check the tiers against live bid and ask quotes, and replace them with quoted spreads where the data is available. This is what a desk would use.
+## What doesn't work yet
 
-## Limitations
+- Spreads are unreliable for liquid stocks. Next step: set them from daily dollar volume, then check against live quotes.
+- The backtest cannot tell whether the spread and impact estimates are right, because it charges and pays the same amount.
+- All 62 stocks are large. Small caps, where this matters most, are not tested.
+- The client always says yes. Real clients compare banks, and may know something the desk does not.
+- Fees, borrowing costs and the cost of trading the hedge are left out.
 
-- The spread estimate is unreliable for liquid stocks (see above).
-- The data is daily, so the model cannot see how prices move within a day.
-- Impact does not depend on how fast the basket is sold, so the 10% participation rate is fixed and not optimized.
-- Fees, borrow costs and the cost of trading the hedge are not included.
-
-## Setup
+## Run it
 
 ```bash
+git clone https://github.com/hqbaoanh/program-trading-risk-bids.git
+cd program-trading-risk-bids
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-pytest
+pytest                             # needs no download
+python scripts/price_example.py    # price one basket
 ```
 
-## Price the example basket
+The first script run downloads prices from Yahoo Finance and saves them in `data/raw`. After that it reads from there.
 
-Run this from the repo root:
+To price your own basket, edit `baskets/example_tsx_sell.csv`. The columns are `ticker,shares,side`, and every ticker has to be in `config/universe.csv`.
+
+To reproduce the results:
 
 ```bash
-python scripts/price_example.py
+python scripts/run_backtest.py     # 500 baskets
+python scripts/size_test.py        # 1, 3 and 10 day baskets
+python scripts/lookback_test.py    # 60, 120 and 250 day windows
+python scripts/plot_premium.py     # 2,000 baskets and the chart
 ```
 
-The first run downloads the prices and saves them to `data/raw`. Later runs read from there.
-
-To price your own basket, make a CSV with the columns `ticker,shares,side` and change the path in the script. Every ticker has to be in `config/universe.csv`.
-
-## Layout
+## Where things are
 
 ```
-baskets/                   example client baskets
-config/universe.csv        stocks and ETFs, with country, currency and sector
-scripts/price_example.py   prices the example basket
-src/riskbid/data.py        download, clean, cache, load, data checks
-src/riskbid/features.py    returns, volatility, average daily volume, spread
-src/riskbid/basket.py      load a basket, value it, measure its liquidity
-src/riskbid/hedge.py       choose hedge ETFs and fit the hedge
-src/riskbid/cost.py        spread, impact, risk premium and the bid
-src/riskbid/pricer.py      runs every step for one basket
-tests/                     pytest tests
+src/riskbid/data.py       download, clean and cache prices
+src/riskbid/features.py   returns, volatility, volume, spread
+src/riskbid/basket.py     value a basket and measure how hard it is to sell
+src/riskbid/hedge.py      choose ETFs and fit the hedge
+src/riskbid/cost.py       the bid formula
+src/riskbid/pricer.py     every step for one basket
+src/riskbid/backtest.py   random baskets, daily selling, profit and loss
 ```
