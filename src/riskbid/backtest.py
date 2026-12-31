@@ -120,15 +120,16 @@ def run_backtest(
     n_names: int = 15,
     lookback: int = 60,
     max_days: int = 3,
+    max_pct_adv: float = 0.3
 ) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     dates = features.index.get_level_values("date").unique().sort_values()
-    allowed = dates[lookback : -max_days + 1]
+    allowed = dates[lookback : len(dates)-max_days + 1]
 
     baskets = []
     for _ in range(n_baskets):
         trade_date = pd.Timestamp(rng.choice(allowed))
-        basket = random_basket(features, universe, trade_date, rng, n_names)
+        basket = random_basket(features, universe, trade_date, rng, n_names, max_pct_adv)
         priced = price_basket(basket, features, universe, fx, trade_date, lookback=lookback)
         pnl = basket_pnl(priced, features, trade_date)
         baskets.append(
